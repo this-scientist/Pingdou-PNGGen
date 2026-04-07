@@ -1,12 +1,48 @@
 import { AnimeStyle, SizePreset } from '../types/anime'
 
 export const animeStyles: AnimeStyle[] = [
-  { id: 'clay', name: '黏土风', icon: '🪴', prompt: 'clay style, 3D render, plasticine texture, cute' },
-  { id: 'sketch', name: '简笔画', icon: '✏️', prompt: 'hand-drawn sketch, line art, simple, charming' },
-  { id: 'watercolor', name: '水彩风', icon: '🎨', prompt: 'watercolor painting, soft edges, artistic, dreamy' },
-  { id: 'cel', name: '赛璐璐', icon: '🌟', prompt: 'cel-shading, anime style, flat colors, clean lines' },
-  { id: 'pixar', name: '皮克斯风', icon: '🎬', prompt: 'Pixar 3D animation style, cartoon, vibrant colors' },
-  { id: 'chibi', name: 'Q版', icon: '💖', prompt: 'chibi style, cute anime, big eyes, small body, kawaii' },
+  { 
+    id: 'clay', 
+    name: '黏土风', 
+    icon: '🪴', 
+    prompt: 'clay style, 3D render, plasticine texture, cute',
+    thumbnail: '/img/styles/clay.png'
+  },
+  { 
+    id: 'sketch', 
+    name: '简笔画', 
+    icon: '✏️', 
+    prompt: 'hand-drawn sketch, line art, simple, charming',
+    thumbnail: '/img/styles/sketch.png'
+  },
+  { 
+    id: 'watercolor', 
+    name: '水彩风', 
+    icon: '🎨', 
+    prompt: 'watercolor painting, soft edges, artistic, dreamy',
+    thumbnail: '/img/styles/watercolor.png'
+  },
+  { 
+    id: 'cel', 
+    name: '赛璐璐', 
+    icon: '🌟', 
+    prompt: 'cel-shading, anime style, flat colors, clean lines',
+    thumbnail: '/img/styles/cel.png'
+  },
+  { 
+    id: 'pixar', 
+    name: '皮克斯风', 
+    icon: '🎬', 
+    prompt: 'Pixar 3D animation style, cartoon, vibrant colors',
+    thumbnail: '/img/styles/pixar.png'
+  },
+  { 
+    id: 'chibi', 
+    name: 'Q版', 
+    icon: '💖', 
+    prompt: 'chibi style, cute anime, big eyes, small body, kawaii',
+    thumbnail: '/img/styles/chibi.png'
+  },
 ]
 
 export const sizePresets: SizePreset[] = [

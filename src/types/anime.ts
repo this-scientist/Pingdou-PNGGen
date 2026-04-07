@@ -3,7 +3,7 @@ export interface AnimeStyle {
   name: string
   icon: string
   prompt: string
-  thumbnail?: string
+  thumbnail?: string  // 示例图片路径，格式: /img/styles/{id}.png
 }
 
 export interface SizePreset {

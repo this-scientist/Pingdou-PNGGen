@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, X } from 'lucide-react'
+import { Plus, X, ImageIcon } from 'lucide-react'
 import { AnimeStyle } from '../../types/anime'
 
 interface StyleSelectorProps {
@@ -11,7 +11,7 @@ interface StyleSelectorProps {
 
 export default function StyleSelector({ styles, selectedStyle, onStyleChange, onAddStyle }: StyleSelectorProps) {
   const [showModal, setShowModal] = useState(false)
-  const [newStyle, setNewStyle] = useState({ name: '', icon: '🎭', prompt: '' })
+  const [newStyle, setNewStyle] = useState({ name: '', icon: '🎭', prompt: '', thumbnail: '' })
 
   const handleAdd = () => {
     if (newStyle.name.trim() && newStyle.prompt.trim()) {
@@ -20,9 +20,10 @@ export default function StyleSelector({ styles, selectedStyle, onStyleChange, on
         name: newStyle.name.trim(),
         icon: newStyle.icon,
         prompt: newStyle.prompt.trim(),
+        thumbnail: newStyle.thumbnail.trim() || undefined,
       }
       onAddStyle?.(style)
-      setNewStyle({ name: '', icon: '🎭', prompt: '' })
+      setNewStyle({ name: '', icon: '🎭', prompt: '', thumbnail: '' })
       setShowModal(false)
     }
   }
@@ -38,24 +39,39 @@ export default function StyleSelector({ styles, selectedStyle, onStyleChange, on
             key={style.id}
             onClick={() => onStyleChange(style.id)}
             className={`
-              flex-shrink-0 flex flex-col items-center gap-2 p-4 rounded-2xl transition-all
+              flex-shrink-0 flex flex-col items-center gap-2 p-3 rounded-2xl transition-all w-28
               ${selectedStyle === style.id 
                 ? 'bg-gradient-to-br from-pink-500 to-rose-500 text-white shadow-lg scale-105' 
                 : 'bg-white text-gray-700 hover:bg-pink-50 shadow hover:shadow-md'
               }
             `}
           >
-            <span className="text-3xl">{style.icon}</span>
-            <span className="text-sm font-medium whitespace-nowrap">{style.name}</span>
+            {/* 示例图片 */}
+            <div className="w-16 h-16 rounded-xl overflow-hidden bg-gray-100 flex items-center justify-center">
+              {style.thumbnail ? (
+                <img 
+                  src={style.thumbnail} 
+                  alt={style.name}
+                  className="w-full h-full object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = 'none'
+                    (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden')
+                  }}
+                />
+              ) : null}
+              <ImageIcon className={`w-8 h-8 text-gray-300 ${style.thumbnail ? 'hidden' : ''}`} />
+            </div>
+            <span className="text-2xl">{style.icon}</span>
+            <span className="text-xs font-medium whitespace-nowrap">{style.name}</span>
           </button>
         ))}
         {/* 添加自定义模板入口 */}
         <button
           onClick={() => setShowModal(true)}
-          className="flex-shrink-0 flex flex-col items-center gap-2 p-4 rounded-2xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-pink-400 hover:text-pink-500 transition-all"
+          className="flex-shrink-0 flex flex-col items-center justify-center gap-2 p-3 rounded-2xl border-2 border-dashed border-gray-300 text-gray-400 hover:border-pink-400 hover:text-pink-500 transition-all w-28 h-[130px]"
         >
           <Plus className="w-6 h-6" />
-          <span className="text-sm whitespace-nowrap">添加模板</span>
+          <span className="text-xs whitespace-nowrap">添加模板</span>
         </button>
       </div>
 
@@ -89,6 +105,19 @@ export default function StyleSelector({ styles, selectedStyle, onStyleChange, on
                   value={newStyle.icon}
                   onChange={e => setNewStyle({ ...newStyle, icon: e.target.value })}
                   placeholder="选择一个 emoji"
+                  className="w-full px-4 py-2 rounded-xl border border-gray-200 focus:border-pink-400 focus:ring-2 focus:ring-pink-100 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-600 mb-1">
+                  示例图片路径 <span className="text-gray-400 font-normal">(可选)</span>
+                </label>
+                <input
+                  type="text"
+                  value={newStyle.thumbnail}
+                  onChange={e => setNewStyle({ ...newStyle, thumbnail: e.target.value })}
+                  placeholder="/img/styles/custom.png"
                   className="w-full px-4 py-2 rounded-xl border border-gray-200 focus:border-pink-400 focus:ring-2 focus:ring-pink-100 outline-none"
                 />
               </div>
