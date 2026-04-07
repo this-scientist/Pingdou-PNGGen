@@ -4,9 +4,10 @@ import Canvas from './components/Canvas'
 import Sidebar from './components/Sidebar'
 import StatusBar from './components/StatusBar'
 import ExportModal from './components/ExportModal'
+import AnimeMode from './components/animeMode/AnimeMode'
 import { useImageProcessor } from './hooks/useImageProcessor'
 import { useExport } from './hooks/useExport'
-import { Tool, ProjectState } from './types'
+import { Tool, ProjectState, AppMode } from './types'
 import { artkalColors } from './data/artkalColors'
 
 const QUALITY_LEVELS = [
@@ -17,6 +18,7 @@ const QUALITY_LEVELS = [
 ]
 
 function App() {
+  const [appMode, setAppMode] = useState<AppMode>('perler')
   const [state, setState] = useState<ProjectState>({
     width: 32,
     height: 32,
@@ -121,29 +123,38 @@ function App() {
   }, [state, exportPDF])
 
   return (
-    <div className="h-screen flex flex-col bg-gray-50">
+    <div className="h-screen flex flex-col bg-gradient-to-br from-pink-50 via-white to-purple-50">
       <Toolbar
         onImageUpload={handleImageUpload}
         onReset={handleReset}
         onExportPNG={() => setShowExportModal(true)}
         onExportPDF={() => setShowExportModal(true)}
+        activeMode={appMode}
+        onModeChange={setAppMode}
       />
-      <div className="flex-1 flex overflow-hidden">
-        <Canvas
-          state={state}
-          onPixelChange={handlePixelChange}
-        />
-        <Sidebar
-          qualityLevels={QUALITY_LEVELS}
-          qualityIndex={qualityIndex}
-          onQualityChange={handleQualityChange}
-          state={state}
-          onToolChange={handleToolChange}
-          onBrushSizeChange={handleBrushSizeChange}
-          onColorSelect={handleColorSelect}
-        />
-      </div>
-      <StatusBar state={state} />
+      
+      {appMode === 'anime' ? (
+        <AnimeMode />
+      ) : (
+        <>
+          <div className="flex-1 flex overflow-hidden">
+            <Canvas
+              state={state}
+              onPixelChange={handlePixelChange}
+            />
+            <Sidebar
+              qualityLevels={QUALITY_LEVELS}
+              qualityIndex={qualityIndex}
+              onQualityChange={handleQualityChange}
+              state={state}
+              onToolChange={handleToolChange}
+              onBrushSizeChange={handleBrushSizeChange}
+              onColorSelect={handleColorSelect}
+            />
+          </div>
+          <StatusBar state={state} />
+        </>
+      )}
       
       <ExportModal
         isOpen={showExportModal}
