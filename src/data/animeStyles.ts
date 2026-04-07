@@ -1,0 +1,16 @@
+import { AnimeStyle, SizePreset } from '../types/anime'
+
+export const animeStyles: AnimeStyle[] = [
+  { id: 'clay', name: '黏土风', icon: '🪴', prompt: 'clay style, 3D render, plasticine texture, cute' },
+  { id: 'sketch', name: '简笔画', icon: '✏️', prompt: 'hand-drawn sketch, line art, simple, charming' },
+  { id: 'watercolor', name: '水彩风', icon: '🎨', prompt: 'watercolor painting, soft edges, artistic, dreamy' },
+  { id: 'cel', name: '赛璐璐', icon: '🌟', prompt: 'cel-shading, anime style, flat colors, clean lines' },
+  { id: 'pixar', name: '皮克斯风', icon: '🎬', prompt: 'Pixar 3D animation style, cartoon, vibrant colors' },
+  { id: 'chibi', name: 'Q版', icon: '💖', prompt: 'chibi style, cute anime, big eyes, small body, kawaii' },
+]
+
+export const sizePresets: SizePreset[] = [
+  { id: 'avatar', name: '头像', width: 512, height: 512 },
+  { id: 'wallpaper', name: '壁纸', width: 1080, height: 1920 },
+  { id: 'square', name: '正方形', width: 1024, height: 1024 },
+]
