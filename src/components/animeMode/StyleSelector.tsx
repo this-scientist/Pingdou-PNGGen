@@ -54,12 +54,17 @@ export default function StyleSelector({ styles, selectedStyle, onStyleChange, on
                   alt={style.name}
                   className="w-full h-full object-cover"
                   onError={(e) => {
-                    (e.target as HTMLImageElement).style.display = 'none'
-                    (e.target as HTMLImageElement).nextElementSibling?.classList.remove('hidden')
+                    const target = e.target as HTMLImageElement
+                    target.style.display = 'none'
+                    const container = target.parentElement
+                    const icon = container?.querySelector('.fallback-icon') as HTMLElement | null
+                    if (icon) {
+                      icon.classList.remove('hidden')
+                    }
                   }}
                 />
               ) : null}
-              <ImageIcon className={`w-8 h-8 text-gray-300 ${style.thumbnail ? 'hidden' : ''}`} />
+              <ImageIcon className={`w-8 h-8 text-gray-300 fallback-icon ${style.thumbnail ? 'hidden' : ''}`} />
             </div>
             <span className="text-2xl">{style.icon}</span>
             <span className="text-xs font-medium whitespace-nowrap">{style.name}</span>

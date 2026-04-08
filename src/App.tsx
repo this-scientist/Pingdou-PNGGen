@@ -1,12 +1,11 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback } from 'react'
 import Toolbar from './components/Toolbar'
 import Canvas from './components/Canvas'
 import Sidebar from './components/Sidebar'
 import StatusBar from './components/StatusBar'
 import ExportModal from './components/ExportModal'
-import ImageSettings from './components/ImageSettings'
 import AnimeMode from './components/animeMode/AnimeMode'
-import { useImageProcessor, DitherMethod, ColorDistanceMethod } from './hooks/useImageProcessor'
+import { useImageProcessor } from './hooks/useImageProcessor'
 import { useExport } from './hooks/useExport'
 import { Tool, ProjectState, AppMode } from './types'
 import { artkalColors } from './data/artkalColors'
@@ -35,10 +34,8 @@ function App() {
 
   const [qualityIndex, setQualityIndex] = useState(0)
   const [showExportModal, setShowExportModal] = useState(false)
-  const [showSettings, setShowSettings] = useState(true)
   
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const { processImage, options, updateOptions } = useImageProcessor()
+  const { processImage } = useImageProcessor()
   const { exportPDF } = useExport()
 
   const handleImageUpload = useCallback((imageData: ImageData) => {
@@ -104,7 +101,7 @@ function App() {
   const handleReset = useCallback(() => {
     setState(prev => ({
       ...prev,
-      pixels: Array(prev.height).fill(null).map(() => Array(prev.width).fill(null)),
+      pixels: Array(prev.height).fill(null).map(() => Array(prev.height).fill(null)),
       hasImage: false,
       highlightedColorId: null,
     }))
@@ -168,18 +165,6 @@ function App() {
               onPaletteChange={handlePaletteChange}
               onHighlightChange={handleHighlightChange}
               onToggleShowIds={handleToggleShowIds}
-              onShowSettingsChange={setShowSettings}
-              showSettings={showSettings}
-              imageSettings={
-                <ImageSettings
-                  colorMethod={options.colorMethod}
-                  ditherMethod={options.ditherMethod}
-                  mergeColors={options.mergeColors ?? true}
-                  onColorMethodChange={(method) => updateOptions({ colorMethod: method })}
-                  onDitherMethodChange={(method) => updateOptions({ ditherMethod: method })}
-                  onMergeColorsChange={(enabled) => updateOptions({ mergeColors: enabled })}
-                />
-              }
             />
           </div>
           <StatusBar state={state} />

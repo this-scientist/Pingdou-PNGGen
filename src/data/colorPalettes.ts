@@ -59,7 +59,7 @@ function generateMardColors(): ColorEntry[] {
     { id: 'N', name: '中性', colors: ['#000000', '#1A1A1A', '#333333', '#4D4D4D', '#666666', '#808080', '#999999', '#B3B3B3', '#CCCCCC', '#E6E6E6'] },
   ]
   
-  series.forEach((s, sIndex) => {
+  series.forEach((s) => {
     s.colors.forEach((hex, cIndex) => {
       mardColors.push({
         id: `${s.id}${String(cIndex + 1).padStart(2, '0')}`,
@@ -160,13 +160,16 @@ export function findClosestColor(hex: string, palette: ColorEntry[]): ColorEntry
 }
 
 // 统计各颜色使用数量
-export function countColors(pixels: (string | null)[][]): Map<string, number> {
+export function countColors(pixels: (number | null)[][]): Map<string, number> {
   const counts = new Map<string, number>()
   
   pixels.forEach(row => {
-    row.forEach(colorId => {
-      if (colorId) {
-        counts.set(colorId, (counts.get(colorId) || 0) + 1)
+    row.forEach(colorIndex => {
+      if (colorIndex !== null && colorIndex !== undefined) {
+        const colorId = artkalColors[colorIndex]?.id
+        if (colorId) {
+          counts.set(colorId, (counts.get(colorId) || 0) + 1)
+        }
       }
     })
   })

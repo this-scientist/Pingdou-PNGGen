@@ -1,6 +1,5 @@
 import { useRef, useEffect, useState, useCallback } from 'react'
 import { artkalColors } from '../data/artkalColors'
-import { colorPalettes } from '../data/colorPalettes'
 import { ProjectState } from '../types'
 
 interface CanvasProps {
@@ -16,20 +15,19 @@ export default function Canvas({ state, onPixelChange }: CanvasProps) {
   const [isDrawing, setIsDrawing] = useState(false)
   const [hoverPos, setHoverPos] = useState<{ x: number; y: number } | null>(null)
 
-  // 获取当前色卡
-  const currentPalette = colorPalettes.find(p => p.id === state.colorPaletteId) || colorPalettes[0]
-  
-  // 获取颜色 ID (用于显示)
-  const getColorId = useCallback((colorIndex: number | null): string => {
-    if (colorIndex === null || colorIndex === undefined) return ''
-    const color = artkalColors[colorIndex]
-    return color?.id || ''
-  }, [])
+  // 获取对比色（用于文字）
+  const getContrastColor = (hex: string): string => {
+    const r = parseInt(hex.slice(1, 3), 16)
+    const g = parseInt(hex.slice(3, 5), 16)
+    const b = parseInt(hex.slice(5, 7), 16)
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+    return luminance > 0.5 ? '#000000' : '#FFFFFF'
+  }
 
   // 检查是否应该置灰
   const shouldGrayOut = useCallback((colorIndex: number | null): boolean => {
     if (!state.highlightedColorId) return false
-    if (colorIndex === null || colorIndex === undefined) return false
+    if (colorIndex === null || colorIndex === undefined) return true
     const color = artkalColors[colorIndex]
     return color?.id !== state.highlightedColorId
   }, [state.highlightedColorId])
@@ -148,16 +146,7 @@ export default function Canvas({ state, onPixelChange }: CanvasProps) {
         }
       }
     }
-  }, [state, hoverPos, shouldGrayOut, getContrastColor])
-
-  // 获取对比色（用于文字）
-  const getContrastColor = (hex: string): string => {
-    const r = parseInt(hex.slice(1, 3), 16)
-    const g = parseInt(hex.slice(3, 5), 16)
-    const b = parseInt(hex.slice(5, 7), 16)
-    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-    return luminance > 0.5 ? '#000000' : '#FFFFFF'
-  }
+  }, [state, hoverPos, shouldGrayOut])
 
   useEffect(() => {
     draw()

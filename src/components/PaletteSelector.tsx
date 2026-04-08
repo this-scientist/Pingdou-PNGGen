@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { ChevronDown, Check, Palette, Eye, EyeOff, Filter } from 'lucide-react'
 import { colorPalettes, countColors } from '../data/colorPalettes'
-import { artkalColors } from '../data/artkalColors'
 import { ProjectState } from '../types'
 
 interface PaletteSelectorProps {
@@ -93,7 +92,13 @@ export default function PaletteSelector({
         </button>
         
         <button
-          onClick={() => setShowFilter(!showFilter)}
+          onClick={() => {
+            if (state.highlightedColorId) {
+              // 取消筛选
+              onHighlightChange(null)
+            }
+            setShowFilter(!showFilter)
+          }}
           className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg transition-colors ${
             state.highlightedColorId 
               ? 'bg-purple-500 text-white' 

@@ -1,15 +1,12 @@
 import { useCallback, useState } from 'react'
 import { artkalColors } from '../data/artkalColors'
 import { 
-  ColorDistanceMethod, 
-  colorDistanceMethods,
+  ColorDistanceMethod,
   findClosestColor,
   floydSteinbergColorDither,
   atkinsonDither,
   scanlineDither,
   mergeSimilarColors,
-  rgbDistance,
-  cie76Distance,
 } from '../utils/colorUtils'
 
 export type DitherMethod = 'none' | 'floyd-steinberg' | 'atkinson' | 'scanline'
@@ -24,7 +21,7 @@ export const ditherMethods = [
 interface ProcessOptions {
   colorMethod?: ColorDistanceMethod
   ditherMethod?: DitherMethod
-  mergeColors?: boolean  // 是否合并相似颜色
+  mergeColors?: boolean
   mergeThreshold?: number
 }
 
@@ -45,7 +42,7 @@ export function useImageProcessor() {
     size: number
   ): (number | null)[][] => {
     const { data, width, height } = imageData
-    const { colorMethod, ditherMethod, mergeColors, mergeThreshold } = options
+    const { colorMethod = 'cie76', ditherMethod = 'floyd-steinberg', mergeColors = true, mergeThreshold = 20 } = options
     
     // 计算缩放后的尺寸（保持宽高比）
     const aspectRatio = width / height
@@ -71,16 +68,12 @@ export function useImageProcessor() {
 
     // 根据抖动方法选择处理方式
     if (ditherMethod === 'none') {
-      // 简单颜色映射
       pixels = simpleColorMapping(scaledData, targetWidth, targetHeight, palette, colorMethod)
     } else if (ditherMethod === 'floyd-steinberg') {
-      // Floyd-Steinberg 抖动
       pixels = floydSteinbergColorDither(scaledData, targetWidth, targetHeight, palette, colorMethod)
     } else if (ditherMethod === 'atkinson') {
-      // Atkinson 抖动
       pixels = atkinsonDither(scaledData, targetWidth, targetHeight, palette, colorMethod)
     } else if (ditherMethod === 'scanline') {
-      // 扫描线抖动
       pixels = scanlineDither(scaledData, targetWidth, targetHeight, palette, colorMethod)
     } else {
       pixels = simpleColorMapping(scaledData, targetWidth, targetHeight, palette, colorMethod)
@@ -171,40 +164,4 @@ function scaleImageData(
   }
 
   return result
-}
-
-// 保持向后兼容的 findClosestColor 函数
-function findClosestColorOld(rgb: { r: number; g: number; b: number }, colors: typeof artkalColors): number {
-  let minDistance = Infinity
-  let closestIndex = 0
-
-  colors.forEach((color, index) => {
-    const r = parseInt(color.hex.slice(1, 3), 16)
-    const g = parseInt(color.hex.slice(3, 5), 16)
-    const b = parseInt(color.hex.slice(5, 7), 16)
-    
-    const distance = rgbDistance(`#${rgb.r.toString(16).padStart(2,'0')}${rgb.g.toString(16).padStart(2,'0')}${rgb.b.toString(16).padStart(2,'0')}`, color.hex)
-    
-    if (distance < minDistance) {
-      minDistance = distance
-      closestIndex = index
-    }
-  })
-
-  return closestIndex
-}
-
-function rgbDistance(hex1: string, hex2: string): number {
-  const r1 = parseInt(hex1.slice(1, 3), 16)
-  const g1 = parseInt(hex1.slice(3, 5), 16)
-  const b1 = parseInt(hex1.slice(5, 7), 16)
-  const r2 = parseInt(hex2.slice(1, 3), 16)
-  const g2 = parseInt(hex2.slice(3, 5), 16)
-  const b2 = parseInt(hex2.slice(5, 7), 16)
-  
-  return Math.sqrt(
-    Math.pow(r1 - r2, 2) +
-    Math.pow(g1 - g2, 2) +
-    Math.pow(b1 - b2, 2)
-  )
 }

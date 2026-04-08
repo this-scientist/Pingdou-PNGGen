@@ -1,5 +1,6 @@
 import { Settings, Palette, Sparkles, Layers } from 'lucide-react'
-import { colorDistanceMethods, ColorDistanceMethod, ditherMethods, DitherMethod } from '../hooks/useImageProcessor'
+import { colorDistanceMethods, ColorDistanceMethod } from '../utils/colorUtils'
+import { ditherMethods, DitherMethod } from '../hooks/useImageProcessor'
 
 interface ImageSettingsProps {
   colorMethod: ColorDistanceMethod

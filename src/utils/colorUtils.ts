@@ -230,7 +230,7 @@ export function floydSteinbergDither(
       const oldHex = rgbToHex(Math.round(oldR), Math.round(oldG), Math.round(oldB))
 
       // 找到最接近的颜色
-      const { index, distance } = findClosestColor(oldHex, palette, method)
+      const { index } = findClosestColor(oldHex, palette, method)
       pixels[y][x] = index
       const newHex = palette[index]
 
@@ -282,8 +282,7 @@ export function floydSteinbergColorDither(
   width: number,
   height: number,
   palette: { hex: string; colorIndex: number }[],
-  method: ColorDistanceMethod = 'cie76',
-  blockSize: number = 1  // 每个像素的拼豆大小
+  method: ColorDistanceMethod = 'cie76'
 ): (number | null)[][] {
   const pixels: (number | null)[][] = Array(height).fill(null).map(() => Array(width).fill(null))
   const original = new Float32Array(imageData.length)
@@ -490,15 +489,14 @@ function rgbToHex(r: number, g: number, b: number): string {
  * 将相邻的相似颜色合并，减少杂色
  */
 export function mergeSimilarColors(
-  pixels: number[][],
+  pixels: (number | null)[][],
   width: number,
   height: number,
-  palette: string[],
-  threshold: number = 20  // 合并阈值
-): number[][] {
+  _palette: string[] = [],
+  _threshold: number = 20  // 合并阈值（保留参数但暂时未使用）
+): (number | null)[][] {
   const merged = pixels.map(row => [...row])
   const visited = Array(height).fill(null).map(() => Array(width).fill(false))
-  const regionMap: Map<string, number> = new Map()
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -510,7 +508,6 @@ export function mergeSimilarColors(
       // BFS 查找连通区域
       const region: [number, number][] = []
       const queue: [number, number][] = [[x, y]]
-      const regionKey = `${x},${y}`
 
       while (queue.length > 0) {
         const [cx, cy] = queue.shift()!
@@ -520,7 +517,6 @@ export function mergeSimilarColors(
 
         visited[cy][cx] = true
         region.push([cx, cy])
-        regionMap.set(`${cx},${cy}`, region.length)
 
         queue.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1])
       }
@@ -542,7 +538,7 @@ export function mergeSimilarColors(
         })
 
         // 找到最大邻居
-        let maxNeighbor = null
+        let maxNeighbor: number | null = null
         let maxCount = 0
         neighbors.forEach((count, nColor) => {
           if (count > maxCount) {

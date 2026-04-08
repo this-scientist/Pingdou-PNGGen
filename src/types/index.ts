@@ -37,3 +37,6 @@ export interface ExportOptions {
   includeLegend: boolean;         // 包含图例
   backgroundColor: string;         // 背景色
 }
+
+// 应用模式
+export type AppMode = 'perler' | 'anime';
