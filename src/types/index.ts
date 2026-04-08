@@ -24,4 +24,16 @@ export interface ProjectState {
   brushSize: number;
   selectedColorIndex: number | null;
   hasImage: boolean;
+  // 色卡相关
+  colorPaletteId: string;        // 当前色卡 ID
+  highlightedColorId: string | null;  // 高亮的颜色 ID
+  showColorIds: boolean;          // 是否显示色号
+}
+
+// 导出状态
+export interface ExportOptions {
+  includeGrid: boolean;          // 包含网格线
+  includeColorIds: boolean;       // 包含色号
+  includeLegend: boolean;         // 包含图例
+  backgroundColor: string;         // 背景色
 }

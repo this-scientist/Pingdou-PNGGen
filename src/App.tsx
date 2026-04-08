@@ -27,6 +27,9 @@ function App() {
     brushSize: 1,
     selectedColorIndex: null,
     hasImage: false,
+    colorPaletteId: 'artkal-168',  // 默认色卡
+    highlightedColorId: null,       // 默认不筛选
+    showColorIds: false,            // 默认不显示色号
   })
 
   const [qualityIndex, setQualityIndex] = useState(0)
@@ -81,6 +84,21 @@ function App() {
     setState(prev => ({ ...prev, selectedColorIndex: colorIndex }))
   }, [])
 
+  // 色卡切换
+  const handlePaletteChange = useCallback((paletteId: string) => {
+    setState(prev => ({ ...prev, colorPaletteId: paletteId }))
+  }, [])
+
+  // 颜色高亮/筛选
+  const handleHighlightChange = useCallback((colorId: string | null) => {
+    setState(prev => ({ ...prev, highlightedColorId: colorId }))
+  }, [])
+
+  // 显示/隐藏色号
+  const handleToggleShowIds = useCallback(() => {
+    setState(prev => ({ ...prev, showColorIds: !prev.showColorIds }))
+  }, [])
+
   const handleQualityChange = useCallback((index: number) => {
     setQualityIndex(index)
   }, [])
@@ -90,6 +108,7 @@ function App() {
       ...prev,
       pixels: Array(prev.height).fill(null).map(() => Array(prev.width).fill(null)),
       hasImage: false,
+      highlightedColorId: null,
     }))
   }, [])
 
@@ -150,6 +169,9 @@ function App() {
               onToolChange={handleToolChange}
               onBrushSizeChange={handleBrushSizeChange}
               onColorSelect={handleColorSelect}
+              onPaletteChange={handlePaletteChange}
+              onHighlightChange={handleHighlightChange}
+              onToggleShowIds={handleToggleShowIds}
             />
           </div>
           <StatusBar state={state} />
