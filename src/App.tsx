@@ -1,12 +1,13 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback } from 'react'
 import Toolbar from './components/Toolbar'
 import Canvas from './components/Canvas'
 import Sidebar from './components/Sidebar'
 import StatusBar from './components/StatusBar'
 import ExportModal from './components/ExportModal'
+import AnimeMode from './components/animeMode/AnimeMode'
 import { useImageProcessor } from './hooks/useImageProcessor'
 import { useExport } from './hooks/useExport'
-import { Tool, ProjectState } from './types'
+import { Tool, ProjectState, AppMode } from './types'
 import { artkalColors } from './data/artkalColors'
 
 const QUALITY_LEVELS = [
@@ -17,6 +18,7 @@ const QUALITY_LEVELS = [
 ]
 
 function App() {
+  const [appMode, setAppMode] = useState<AppMode>('perler')
   const [state, setState] = useState<ProjectState>({
     width: 32,
     height: 32,
@@ -25,13 +27,15 @@ function App() {
     brushSize: 1,
     selectedColorIndex: null,
     hasImage: false,
+    colorPaletteId: 'artkal-168',
+    highlightedColorId: null,
+    showColorIds: false,
   })
 
   const [qualityIndex, setQualityIndex] = useState(0)
   const [showExportModal, setShowExportModal] = useState(false)
   
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-  const { processImage } = useImageProcessor()
+  const { processImage, removeScatteredColors } = useImageProcessor()
   const { exportPDF } = useExport()
 
   const handleImageUpload = useCallback((imageData: ImageData) => {
@@ -48,12 +52,11 @@ function App() {
   }, [qualityIndex, processImage])
 
   const handlePixelChange = useCallback((x: number, y: number, colorIndex: number | null) => {
-    // 特殊处理：取色器
     if (x === -1 && y === -1 && colorIndex !== null) {
       setState(prev => ({
         ...prev,
         selectedColorIndex: colorIndex,
-        selectedTool: 'pen', // 切换回画笔
+        selectedTool: 'pen',
       }))
       return
     }
@@ -79,6 +82,28 @@ function App() {
     setState(prev => ({ ...prev, selectedColorIndex: colorIndex }))
   }, [])
 
+  const handlePaletteChange = useCallback((paletteId: string) => {
+    setState(prev => ({ ...prev, colorPaletteId: paletteId }))
+  }, [])
+
+  const handleHighlightChange = useCallback((colorId: string | null) => {
+    setState(prev => ({ ...prev, highlightedColorId: colorId }))
+  }, [])
+
+  const handleToggleShowIds = useCallback(() => {
+    setState(prev => ({ ...prev, showColorIds: !prev.showColorIds }))
+  }, [])
+
+  const handleRemoveScatteredColors = useCallback((colorIndices: number[]) => {
+    setState(prev => {
+      let newPixels = prev.pixels.map(row => [...row])
+      colorIndices.forEach(colorIndex => {
+        newPixels = removeScatteredColors(newPixels, prev.width, prev.height, colorIndex)
+      })
+      return { ...prev, pixels: newPixels }
+    })
+  }, [removeScatteredColors])
+
   const handleQualityChange = useCallback((index: number) => {
     setQualityIndex(index)
   }, [])
@@ -86,20 +111,19 @@ function App() {
   const handleReset = useCallback(() => {
     setState(prev => ({
       ...prev,
-      pixels: Array(prev.height).fill(null).map(() => Array(prev.width).fill(null)),
+      pixels: Array(prev.width).fill(null).map(() => Array(prev.width).fill(null)),
       hasImage: false,
+      highlightedColorId: null,
     }))
   }, [])
 
   const handleExportPNG = useCallback(() => {
-    // 临时绘制到 canvas 然后导出
     const tempCanvas = document.createElement('canvas')
     const cellSize = 12
     tempCanvas.width = state.width * cellSize
     tempCanvas.height = state.height * cellSize
     const ctx = tempCanvas.getContext('2d')!
     
-    // 绘制
     for (let y = 0; y < state.height; y++) {
       for (let x = 0; x < state.width; x++) {
         const colorIndex = state.pixels[y]?.[x]
@@ -121,29 +145,41 @@ function App() {
   }, [state, exportPDF])
 
   return (
-    <div className="h-screen flex flex-col bg-gray-50">
+    <div className="h-screen flex flex-col bg-gradient-to-br from-pink-50 via-white to-purple-50">
       <Toolbar
         onImageUpload={handleImageUpload}
         onReset={handleReset}
         onExportPNG={() => setShowExportModal(true)}
         onExportPDF={() => setShowExportModal(true)}
+        activeMode={appMode}
+        onModeChange={setAppMode}
       />
-      <div className="flex-1 flex overflow-hidden">
-        <Canvas
-          state={state}
-          onPixelChange={handlePixelChange}
-        />
-        <Sidebar
-          qualityLevels={QUALITY_LEVELS}
-          qualityIndex={qualityIndex}
-          onQualityChange={handleQualityChange}
-          state={state}
-          onToolChange={handleToolChange}
-          onBrushSizeChange={handleBrushSizeChange}
-          onColorSelect={handleColorSelect}
-        />
-      </div>
-      <StatusBar state={state} />
+      
+      {appMode === 'anime' ? (
+        <AnimeMode />
+      ) : (
+        <>
+          <div className="flex-1 flex overflow-hidden">
+            <Canvas
+              state={state}
+              onPixelChange={handlePixelChange}
+              onHighlightChange={handleHighlightChange}
+            />
+            <Sidebar
+              qualityLevels={QUALITY_LEVELS}
+              qualityIndex={qualityIndex}
+              onQualityChange={handleQualityChange}
+              state={state}
+              onToolChange={handleToolChange}
+              onBrushSizeChange={handleBrushSizeChange}
+              onColorSelect={handleColorSelect}
+              onPaletteChange={handlePaletteChange}
+              onRemoveScatteredColors={handleRemoveScatteredColors}
+            />
+          </div>
+          <StatusBar state={state} />
+        </>
+      )}
       
       <ExportModal
         isOpen={showExportModal}

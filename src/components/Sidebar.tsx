@@ -2,6 +2,7 @@ import QualitySelector from './QualitySelector'
 import ToolPalette from './ToolPalette'
 import BrushSlider from './BrushSlider'
 import ColorPalette from './ColorPalette'
+import PaletteSelector from './PaletteSelector'
 import StatsPanel from './StatsPanel'
 import { QualityLevel, ProjectState, Tool } from '../types'
 
@@ -13,6 +14,8 @@ interface SidebarProps {
   onToolChange: (tool: Tool) => void
   onBrushSizeChange: (size: number) => void
   onColorSelect: (index: number) => void
+  onPaletteChange: (paletteId: string) => void
+  onRemoveScatteredColors: (colorIndices: number[]) => void
 }
 
 export default function Sidebar({
@@ -23,16 +26,28 @@ export default function Sidebar({
   onToolChange,
   onBrushSizeChange,
   onColorSelect,
+  onPaletteChange,
+  onRemoveScatteredColors,
 }: SidebarProps) {
   return (
     <aside className="w-80 bg-white border-l border-gray-200 overflow-y-auto">
       <div className="p-4">
-        <QualitySelector
-          levels={qualityLevels}
-          selectedIndex={qualityIndex}
-          onSelect={onQualityChange}
-          disabled={state.hasImage}
+        {/* 色卡选择器 */}
+        <PaletteSelector
+          state={state}
+          onPaletteChange={onPaletteChange}
+          onRemoveScatteredColors={onRemoveScatteredColors}
+          pixels={state.pixels}
         />
+
+        <div className="border-t pt-4 mb-4">
+          <QualitySelector
+            levels={qualityLevels}
+            selectedIndex={qualityIndex}
+            onSelect={onQualityChange}
+            disabled={state.hasImage}
+          />
+        </div>
 
         <ToolPalette
           selectedTool={state.selectedTool}

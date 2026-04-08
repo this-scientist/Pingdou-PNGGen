@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { artkalColors, colorSeries, getColorsBySeries } from '../data/artkalColors'
-import { ColorEntry } from '../types'
 
 interface ColorPaletteProps {
   selectedIndex: number | null

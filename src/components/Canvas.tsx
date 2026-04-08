@@ -1,18 +1,57 @@
-import { useRef, useEffect, useState, useCallback } from 'react'
+import { useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import { artkalColors } from '../data/artkalColors'
 import { ProjectState } from '../types'
 
 interface CanvasProps {
   state: ProjectState
   onPixelChange: (x: number, y: number, colorIndex: number | null) => void
+  onHighlightChange: (colorId: string | null) => void
 }
 
-const CELL_SIZE = 12
+const CELL_SIZE = 14
+const ID_FONT_SIZE = 7
 
-export default function Canvas({ state, onPixelChange }: CanvasProps) {
+export default function Canvas({ state, onPixelChange, onHighlightChange }: CanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isDrawing, setIsDrawing] = useState(false)
   const [hoverPos, setHoverPos] = useState<{ x: number; y: number } | null>(null)
+
+  // 统计画布中的颜色（按数量降序）
+  const colorStats = useMemo(() => {
+    const counts: Record<number, number> = {}
+    state.pixels.forEach(row => {
+      row.forEach(colorIndex => {
+        if (colorIndex !== null) {
+          counts[colorIndex] = (counts[colorIndex] || 0) + 1
+        }
+      })
+    })
+    return Object.entries(counts)
+      .map(([index, count]) => ({
+        color: artkalColors[parseInt(index)],
+        count,
+        colorIndex: parseInt(index),
+      }))
+      .filter(item => item.color)
+      .sort((a, b) => b.count - a.count)
+  }, [state.pixels])
+
+  // 获取对比色（用于文字）
+  const getContrastColor = (hex: string): string => {
+    const r = parseInt(hex.slice(1, 3), 16)
+    const g = parseInt(hex.slice(3, 5), 16)
+    const b = parseInt(hex.slice(5, 7), 16)
+    const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+    return luminance > 0.5 ? '#000000' : '#FFFFFF'
+  }
+
+  // 检查是否应该置灰
+  const shouldGrayOut = useCallback((colorIndex: number | null): boolean => {
+    if (!state.highlightedColorId) return false
+    if (colorIndex === null || colorIndex === undefined) return true
+    const color = artkalColors[colorIndex]
+    return color?.id !== state.highlightedColorId
+  }, [state.highlightedColorId])
 
   // 绘制画布
   const draw = useCallback(() => {
@@ -20,12 +59,14 @@ export default function Canvas({ state, onPixelChange }: CanvasProps) {
     if (!canvas) return
 
     const ctx = canvas.getContext('2d')!
-    canvas.width = state.width * CELL_SIZE
-    canvas.height = state.height * CELL_SIZE
+    const { width, height, pixels, showColorIds, highlightedColorId } = state
+
+    canvas.width = width * CELL_SIZE
+    canvas.height = height * CELL_SIZE
 
     // 绘制背景（棋盘格表示透明）
-    for (let y = 0; y < state.height; y++) {
-      for (let x = 0; x < state.width; x++) {
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
         const isLight = (x + y) % 2 === 0
         ctx.fillStyle = isLight ? '#f0f0f0' : '#e0e0e0'
         ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE)
@@ -33,12 +74,52 @@ export default function Canvas({ state, onPixelChange }: CanvasProps) {
     }
 
     // 绘制像素
-    for (let y = 0; y < state.height; y++) {
-      for (let x = 0; x < state.width; x++) {
-        const colorIndex = state.pixels[y]?.[x]
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const colorIndex = pixels[y]?.[x]
         if (colorIndex !== null && colorIndex !== undefined) {
-          ctx.fillStyle = artkalColors[colorIndex]?.hex || '#ff00ff'
-          ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+          const color = artkalColors[colorIndex]
+          if (color) {
+            // 判断是否应该置灰
+            const isGrayed = shouldGrayOut(colorIndex)
+            
+            if (isGrayed) {
+              // 置灰效果
+              ctx.fillStyle = '#D1D5DB'
+            } else if (highlightedColorId) {
+              // 高亮模式：正常颜色 + 边框
+              ctx.fillStyle = color.hex
+              ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+              
+              // 白色边框增强对比
+              ctx.strokeStyle = 'rgba(255,255,255,0.5)'
+              ctx.lineWidth = 1
+              ctx.strokeRect(x * CELL_SIZE + 0.5, y * CELL_SIZE + 0.5, CELL_SIZE - 1, CELL_SIZE - 1)
+              
+              // 继续绘制色号（如果启用）
+              if (showColorIds) {
+                ctx.fillStyle = getContrastColor(color.hex)
+                ctx.font = `${ID_FONT_SIZE}px Arial`
+                ctx.textAlign = 'center'
+                ctx.textBaseline = 'middle'
+                ctx.fillText(color.id, x * CELL_SIZE + CELL_SIZE / 2, y * CELL_SIZE + CELL_SIZE / 2)
+              }
+              continue
+            } else {
+              ctx.fillStyle = color.hex
+            }
+            
+            ctx.fillRect(x * CELL_SIZE, y * CELL_SIZE, CELL_SIZE, CELL_SIZE)
+            
+            // 显示色号
+            if (showColorIds) {
+              ctx.fillStyle = getContrastColor(color.hex)
+              ctx.font = `${ID_FONT_SIZE}px Arial`
+              ctx.textAlign = 'center'
+              ctx.textBaseline = 'middle'
+              ctx.fillText(color.id, x * CELL_SIZE + CELL_SIZE / 2, y * CELL_SIZE + CELL_SIZE / 2)
+            }
+          }
         }
       }
     }
@@ -46,13 +127,13 @@ export default function Canvas({ state, onPixelChange }: CanvasProps) {
     // 绘制网格线
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)'
     ctx.lineWidth = 0.5
-    for (let x = 0; x <= state.width; x++) {
+    for (let x = 0; x <= width; x++) {
       ctx.beginPath()
       ctx.moveTo(x * CELL_SIZE, 0)
       ctx.lineTo(x * CELL_SIZE, canvas.height)
       ctx.stroke()
     }
-    for (let y = 0; y <= state.height; y++) {
+    for (let y = 0; y <= height; y++) {
       ctx.beginPath()
       ctx.moveTo(0, y * CELL_SIZE)
       ctx.lineTo(canvas.width, y * CELL_SIZE)
@@ -60,8 +141,8 @@ export default function Canvas({ state, onPixelChange }: CanvasProps) {
     }
 
     // 绘制悬停高亮
-    if (hoverPos && hoverPos.x >= 0 && hoverPos.x < state.width && 
-        hoverPos.y >= 0 && hoverPos.y < state.height) {
+    if (hoverPos && hoverPos.x >= 0 && hoverPos.x < width && 
+        hoverPos.y >= 0 && hoverPos.y < height) {
       ctx.strokeStyle = '#3B82F6'
       ctx.lineWidth = 2
       ctx.strokeRect(
@@ -70,8 +151,23 @@ export default function Canvas({ state, onPixelChange }: CanvasProps) {
         CELL_SIZE - 2,
         CELL_SIZE - 2
       )
+      
+      // 显示悬停位置的色号
+      const hColorIndex = pixels[hoverPos.y]?.[hoverPos.x]
+      if (hColorIndex !== null && hColorIndex !== undefined) {
+        const hColor = artkalColors[hColorIndex]
+        if (hColor) {
+          ctx.fillStyle = 'rgba(0,0,0,0.8)'
+          ctx.fillRect(hoverPos.x * CELL_SIZE + 2, hoverPos.y * CELL_SIZE - 18, 50, 16)
+          ctx.fillStyle = '#fff'
+          ctx.font = '11px Arial'
+          ctx.textAlign = 'left'
+          ctx.textBaseline = 'middle'
+          ctx.fillText(`${hColor.id} ${hColor.name}`, hoverPos.x * CELL_SIZE + 6, hoverPos.y * CELL_SIZE - 10)
+        }
+      }
     }
-  }, [state, hoverPos])
+  }, [state, hoverPos, shouldGrayOut])
 
   useEffect(() => {
     draw()
@@ -126,7 +222,6 @@ export default function Canvas({ state, onPixelChange }: CanvasProps) {
     if (selectedTool === 'picker') {
       const colorIndex = state.pixels[y]?.[x]
       if (colorIndex !== null && colorIndex !== undefined) {
-        // 取色器选中颜色后切换到画笔
         onPixelChange(-1, -1, colorIndex)
       }
       return
@@ -201,25 +296,71 @@ export default function Canvas({ state, onPixelChange }: CanvasProps) {
   }
 
   return (
-    <div className="flex-1 overflow-auto p-6 bg-gray-100 flex items-start justify-center">
-      <div 
-        className="bg-white shadow-xl rounded-xl overflow-hidden mt-4"
-        style={{ padding: '12px' }}
-      >
-        <canvas
-          ref={canvasRef}
-          className="cursor-crosshair block"
-          style={{ 
-            imageRendering: 'pixelated',
-            maxWidth: '100%',
-            height: 'auto'
-          }}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseLeave}
-        />
+    <div className="flex-1 flex flex-col overflow-hidden bg-gray-100">
+      {/* 画布区域 */}
+      <div className="flex-1 overflow-auto p-6 flex items-start justify-center">
+        <div 
+          className="bg-white shadow-xl rounded-xl overflow-hidden mt-4"
+          style={{ padding: '12px' }}
+        >
+          <canvas
+            ref={canvasRef}
+            className="cursor-crosshair block"
+            style={{ 
+              imageRendering: 'pixelated',
+              maxWidth: '100%',
+              height: 'auto'
+            }}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseLeave}
+          />
+        </div>
       </div>
+
+      {/* 颜色筛选横向滚动栏 */}
+      {colorStats.length > 0 && (
+        <div className="bg-white border-t border-gray-200 px-4 py-3">
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-gray-500 whitespace-nowrap">颜色筛选</span>
+            <div className="flex-1 overflow-x-auto">
+              <div className="flex gap-2 pb-1">
+                {colorStats.map(({ color, count, colorIndex }) => {
+                  const isHighlighted = state.highlightedColorId === color.id
+                  return (
+                    <button
+                      key={color.id}
+                      onClick={() => onHighlightChange(isHighlighted ? null : color.id)}
+                      className={`flex-shrink-0 relative group rounded overflow-hidden transition-all hover:scale-110 ${
+                        isHighlighted ? 'ring-2 ring-purple-500 ring-offset-2' : ''
+                      }`}
+                      title={`${color.name}: ${count}个`}
+                    >
+                      <div 
+                        className="w-10 h-10"
+                        style={{ backgroundColor: color.hex }}
+                      />
+                      <div className="absolute bottom-0 left-0 right-0 bg-black/70 text-white text-[9px] text-center py-0.5">
+                        {count}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+            {/* 清除筛选按钮 */}
+            {state.highlightedColorId && (
+              <button
+                onClick={() => onHighlightChange(null)}
+                className="flex-shrink-0 px-2 py-1 text-xs text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded transition-colors"
+              >
+                清除
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

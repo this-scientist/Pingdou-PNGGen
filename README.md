@@ -47,6 +47,40 @@
 - jsPDF
 - Lucide Icons
 
+## 萌宠动漫化功能
+
+点击顶部 Tab 切换到「萌宠动漫化」模式，将宠物/人物图片转换为可爱的动漫风格。
+
+### 功能特点
+- 🐾 支持上传宠物/人物图片
+- 🎨 6种动漫风格模板可选
+- 📐 自定义输出尺寸
+- ✨ AI 一键生成萌版图片
+
+### 风格模板
+| 模板 | 说明 |
+|------|------|
+| 黏土风 | 3D 立体圆润感 |
+| 简笔画 | 手绘线条感 |
+| 水彩风 | 柔和晕染效果 |
+| 赛璐璐 | 二次元平涂风格 |
+| 皮克斯风 | 3D卡通风格 |
+| Q版 | 大头萌系风格 |
+
+### API 配置
+1. 复制 `.env.example` 为 `.env`
+2. 填写你的 AI 图像生成 API 地址和密钥：
+```
+VITE_API_ENDPOINT=https://your-api-endpoint.com
+VITE_API_KEY=your-api-key-here
+```
+
+### 添加自定义模板
+在 `src/data/animeStyles.ts` 中的 `animeStyles` 数组末尾添加新模板：
+```typescript
+{ id: 'custom', name: '自定义风格', icon: '🎭', prompt: 'your prompt here' }
+```
+
 ## 本地运行
 
 ```bash
