@@ -1,48 +1,13 @@
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 import { artkalColors } from '../data/artkalColors'
-import { 
-  ColorDistanceMethod,
-  findClosestColor,
-  floydSteinbergColorDither,
-  atkinsonDither,
-  scanlineDither,
-  mergeSimilarColors,
-} from '../utils/colorUtils'
-
-export type DitherMethod = 'none' | 'floyd-steinberg' | 'atkinson' | 'scanline'
-
-export const ditherMethods = [
-  { id: 'none', name: '无抖动', desc: '简单颜色映射' },
-  { id: 'floyd-steinberg', name: 'Floyd-Steinberg', desc: '经典抖动，平滑过渡' },
-  { id: 'atkinson', name: 'Atkinson', desc: '更亮，杂色少' },
-  { id: 'scanline', name: '扫描线', desc: '快速，效果不错' },
-]
-
-interface ProcessOptions {
-  colorMethod?: ColorDistanceMethod
-  ditherMethod?: DitherMethod
-  mergeColors?: boolean
-  mergeThreshold?: number
-}
+import { findClosestColor, mergeSimilarColors } from '../utils/colorUtils'
 
 export function useImageProcessor() {
-  const [options, setOptions] = useState<ProcessOptions>({
-    colorMethod: 'cie76',
-    ditherMethod: 'floyd-steinberg',
-    mergeColors: true,
-    mergeThreshold: 20,
-  })
-
-  const updateOptions = useCallback((newOptions: Partial<ProcessOptions>) => {
-    setOptions(prev => ({ ...prev, ...newOptions }))
-  }, [])
-
   const processImage = useCallback((
     imageData: ImageData,
     size: number
   ): (number | null)[][] => {
     const { data, width, height } = imageData
-    const { colorMethod = 'cie76', ditherMethod = 'floyd-steinberg', mergeColors = true, mergeThreshold = 20 } = options
     
     // 计算缩放后的尺寸（保持宽高比）
     const aspectRatio = width / height
@@ -59,73 +24,40 @@ export function useImageProcessor() {
     const scaledData = scaleImageData(data, width, height, targetWidth, targetHeight)
     
     // 准备色卡
-    const palette = artkalColors.map((c, i) => ({
-      hex: c.hex,
-      colorIndex: i
-    }))
+    const paletteHexes = artkalColors.map(c => c.hex)
+    const colorIndexMap = new Map(artkalColors.map((c, i) => [c.hex, i]))
 
-    let pixels: (number | null)[][]
+    // 简单颜色映射
+    let pixels: (number | null)[][] = []
+    for (let y = 0; y < targetHeight; y++) {
+      const row: (number | null)[] = []
+      for (let x = 0; x < targetWidth; x++) {
+        const idx = (y * targetWidth + x) * 4
+        const r = scaledData[idx]
+        const g = scaledData[idx + 1]
+        const b = scaledData[idx + 2]
+        const a = scaledData[idx + 3]
 
-    // 根据抖动方法选择处理方式
-    if (ditherMethod === 'none') {
-      pixels = simpleColorMapping(scaledData, targetWidth, targetHeight, palette, colorMethod)
-    } else if (ditherMethod === 'floyd-steinberg') {
-      pixels = floydSteinbergColorDither(scaledData, targetWidth, targetHeight, palette, colorMethod)
-    } else if (ditherMethod === 'atkinson') {
-      pixels = atkinsonDither(scaledData, targetWidth, targetHeight, palette, colorMethod)
-    } else if (ditherMethod === 'scanline') {
-      pixels = scanlineDither(scaledData, targetWidth, targetHeight, palette, colorMethod)
-    } else {
-      pixels = simpleColorMapping(scaledData, targetWidth, targetHeight, palette, colorMethod)
+        // 跳过透明像素
+        if (a < 128) {
+          row.push(null)
+          continue
+        }
+
+        const hex = rgbToHex(r, g, b)
+        const { index } = findClosestColor(hex, paletteHexes, 'cie76')
+        row.push(colorIndexMap.get(paletteHexes[index]) ?? index)
+      }
+      pixels.push(row)
     }
 
-    // 合并相似颜色减少杂色
-    if (mergeColors && ditherMethod !== 'none') {
-      const paletteHexes = artkalColors.map(c => c.hex)
-      pixels = mergeSimilarColors(pixels, targetWidth, targetHeight, paletteHexes, mergeThreshold)
-    }
+    // 智能合并杂色
+    pixels = mergeSimilarColors(pixels, targetWidth, targetHeight, paletteHexes, 20)
 
     return pixels
-  }, [options])
+  }, [])
 
-  return { processImage, options, updateOptions }
-}
-
-// 简单颜色映射（无抖动）
-function simpleColorMapping(
-  data: Uint8ClampedArray,
-  width: number,
-  height: number,
-  palette: { hex: string; colorIndex: number }[],
-  method: ColorDistanceMethod
-): (number | null)[][] {
-  const pixels: (number | null)[][] = []
-  const paletteHexes = palette.map(p => p.hex)
-  const colorIndexMap = new Map(palette.map(p => [p.hex, p.colorIndex]))
-
-  for (let y = 0; y < height; y++) {
-    const row: (number | null)[] = []
-    for (let x = 0; x < width; x++) {
-      const idx = (y * width + x) * 4
-      const r = data[idx]
-      const g = data[idx + 1]
-      const b = data[idx + 2]
-      const a = data[idx + 3]
-
-      // 跳过透明像素
-      if (a < 128) {
-        row.push(null)
-        continue
-      }
-
-      const hex = rgbToHex(r, g, b)
-      const { index } = findClosestColor(hex, paletteHexes, method)
-      row.push(colorIndexMap.get(paletteHexes[index]) ?? index)
-    }
-    pixels.push(row)
-  }
-
-  return pixels
+  return { processImage }
 }
 
 function rgbToHex(r: number, g: number, b: number): string {

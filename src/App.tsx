@@ -101,7 +101,7 @@ function App() {
   const handleReset = useCallback(() => {
     setState(prev => ({
       ...prev,
-      pixels: Array(prev.height).fill(null).map(() => Array(prev.height).fill(null)),
+      pixels: Array(prev.width).fill(null).map(() => Array(prev.width).fill(null)),
       hasImage: false,
       highlightedColorId: null,
     }))
