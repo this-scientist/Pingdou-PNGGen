@@ -1,19 +1,40 @@
-import { useRef, useEffect, useState, useCallback } from 'react'
+import { useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import { artkalColors } from '../data/artkalColors'
 import { ProjectState } from '../types'
 
 interface CanvasProps {
   state: ProjectState
   onPixelChange: (x: number, y: number, colorIndex: number | null) => void
+  onHighlightChange: (colorId: string | null) => void
 }
 
 const CELL_SIZE = 14
 const ID_FONT_SIZE = 7
 
-export default function Canvas({ state, onPixelChange }: CanvasProps) {
+export default function Canvas({ state, onPixelChange, onHighlightChange }: CanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isDrawing, setIsDrawing] = useState(false)
   const [hoverPos, setHoverPos] = useState<{ x: number; y: number } | null>(null)
+
+  // 统计画布中的颜色（按数量降序）
+  const colorStats = useMemo(() => {
+    const counts: Record<number, number> = {}
+    state.pixels.forEach(row => {
+      row.forEach(colorIndex => {
+        if (colorIndex !== null) {
+          counts[colorIndex] = (counts[colorIndex] || 0) + 1
+        }
+      })
+    })
+    return Object.entries(counts)
+      .map(([index, count]) => ({
+        color: artkalColors[parseInt(index)],
+        count,
+        colorIndex: parseInt(index),
+      }))
+      .filter(item => item.color)
+      .sort((a, b) => b.count - a.count)
+  }, [state.pixels])
 
   // 获取对比色（用于文字）
   const getContrastColor = (hex: string): string => {
@@ -275,25 +296,71 @@ export default function Canvas({ state, onPixelChange }: CanvasProps) {
   }
 
   return (
-    <div className="flex-1 overflow-auto p-6 bg-gray-100 flex items-start justify-center">
-      <div 
-        className="bg-white shadow-xl rounded-xl overflow-hidden mt-4"
-        style={{ padding: '12px' }}
-      >
-        <canvas
-          ref={canvasRef}
-          className="cursor-crosshair block"
-          style={{ 
-            imageRendering: 'pixelated',
-            maxWidth: '100%',
-            height: 'auto'
-          }}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseLeave}
-        />
+    <div className="flex-1 flex flex-col overflow-hidden bg-gray-100">
+      {/* 画布区域 */}
+      <div className="flex-1 overflow-auto p-6 flex items-start justify-center">
+        <div 
+          className="bg-white shadow-xl rounded-xl overflow-hidden mt-4"
+          style={{ padding: '12px' }}
+        >
+          <canvas
+            ref={canvasRef}
+            className="cursor-crosshair block"
+            style={{ 
+              imageRendering: 'pixelated',
+              maxWidth: '100%',
+              height: 'auto'
+            }}
+            onMouseDown={handleMouseDown}
+            onMouseMove={handleMouseMove}
+            onMouseUp={handleMouseUp}
+            onMouseLeave={handleMouseLeave}
+          />
+        </div>
       </div>
+
+      {/* 颜色筛选横向滚动栏 */}
+      {colorStats.length > 0 && (
+        <div className="bg-white border-t border-gray-200 px-4 py-3">
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-gray-500 whitespace-nowrap">颜色筛选</span>
+            <div className="flex-1 overflow-x-auto">
+              <div className="flex gap-2 pb-1">
+                {colorStats.map(({ color, count, colorIndex }) => {
+                  const isHighlighted = state.highlightedColorId === color.id
+                  return (
+                    <button
+                      key={color.id}
+                      onClick={() => onHighlightChange(isHighlighted ? null : color.id)}
+                      className={`flex-shrink-0 relative group rounded overflow-hidden transition-all hover:scale-110 ${
+                        isHighlighted ? 'ring-2 ring-purple-500 ring-offset-2' : ''
+                      }`}
+                      title={`${color.name}: ${count}个`}
+                    >
+                      <div 
+                        className="w-10 h-10"
+                        style={{ backgroundColor: color.hex }}
+                      />
+                      <div className="absolute bottom-0 left-0 right-0 bg-black/70 text-white text-[9px] text-center py-0.5">
+                        {count}
+                      </div>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+            {/* 清除筛选按钮 */}
+            {state.highlightedColorId && (
+              <button
+                onClick={() => onHighlightChange(null)}
+                className="flex-shrink-0 px-2 py-1 text-xs text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded transition-colors"
+              >
+                清除
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

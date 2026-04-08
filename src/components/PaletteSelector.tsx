@@ -1,37 +1,95 @@
-import { useState } from 'react'
-import { ChevronDown, Check, Palette, Eye, EyeOff, Filter } from 'lucide-react'
-import { colorPalettes, countColors } from '../data/colorPalettes'
+import { useState, useMemo } from 'react'
+import { ChevronDown, Check, Palette, Sparkles } from 'lucide-react'
+import { colorPalettes } from '../data/colorPalettes'
+import { artkalColors } from '../data/artkalColors'
 import { ProjectState } from '../types'
 
 interface PaletteSelectorProps {
   state: ProjectState
   onPaletteChange: (paletteId: string) => void
-  onHighlightChange: (colorId: string | null) => void
-  onToggleShowIds: () => void
+  onRemoveScatteredColors: (colorIndices: number[]) => void
   pixels: (number | null)[][]
 }
+
+const SCATTER_THRESHOLDS = [4, 8, 12, 16, 20]
 
 export default function PaletteSelector({
   state,
   onPaletteChange,
-  onHighlightChange,
-  onToggleShowIds,
+  onRemoveScatteredColors,
   pixels,
 }: PaletteSelectorProps) {
   const [isOpen, setIsOpen] = useState(false)
-  const [showFilter, setShowFilter] = useState(false)
+  const [selectedColorIndices, setSelectedColorIndices] = useState<Set<number>>(new Set())
+  const [threshold, setThreshold] = useState<number | null>(null)
   
   const currentPalette = colorPalettes.find(p => p.id === state.colorPaletteId) || colorPalettes[0]
-  const colorCounts = countColors(pixels)
   
-  // 获取当前图中使用的颜色
-  const usedColors = Array.from(colorCounts.entries())
-    .map(([colorId, count]) => {
-      const color = currentPalette.colors.find(c => c.id === colorId)
-      return color ? { ...color, count } : null
+  // 统计颜色使用情况（按数量降序）
+  const colorStats = useMemo(() => {
+    const counts: Record<number, number> = {}
+    pixels.forEach(row => {
+      row.forEach(colorIndex => {
+        if (colorIndex !== null) {
+          counts[colorIndex] = (counts[colorIndex] || 0) + 1
+        }
+      })
     })
-    .filter(Boolean)
-    .sort((a, b) => b!.count - a!.count)
+    return Object.entries(counts)
+      .map(([index, count]) => ({
+        color: artkalColors[parseInt(index)],
+        count,
+        colorIndex: parseInt(index),
+      }))
+      .filter(item => item.color)
+      .sort((a, b) => b.count - a.count)
+  }, [pixels])
+
+  // 根据阈值筛选颜色
+  const filteredStats = threshold !== null 
+    ? colorStats.filter(item => item.count <= threshold)
+    : colorStats
+
+  // 全选状态
+  const allSelected = filteredStats.length > 0 && filteredStats.every(item => selectedColorIndices.has(item.colorIndex))
+  const someSelected = filteredStats.some(item => selectedColorIndices.has(item.colorIndex))
+
+  // 切换杂色选中状态
+  const handleToggleSelect = (colorIndex: number) => {
+    const newSet = new Set(selectedColorIndices)
+    if (newSet.has(colorIndex)) {
+      newSet.delete(colorIndex)
+    } else {
+      newSet.add(colorIndex)
+    }
+    setSelectedColorIndices(newSet)
+  }
+
+  // 全选/取消全选
+  const handleSelectAll = () => {
+    if (allSelected) {
+      const newSet = new Set(selectedColorIndices)
+      filteredStats.forEach(item => newSet.delete(item.colorIndex))
+      setSelectedColorIndices(newSet)
+    } else {
+      const newSet = new Set(selectedColorIndices)
+      filteredStats.forEach(item => newSet.add(item.colorIndex))
+      setSelectedColorIndices(newSet)
+    }
+  }
+
+  // 快速筛选阈值
+  const handleSetThreshold = (t: number | null) => {
+    setThreshold(t)
+    // 自动选中符合阈值的所有颜色
+    const newSet = new Set<number>()
+    colorStats.forEach(item => {
+      if (t === null || item.count <= t) {
+        newSet.add(item.colorIndex)
+      }
+    })
+    setSelectedColorIndices(newSet)
+  }
 
   return (
     <div className="mb-4">
@@ -77,102 +135,107 @@ export default function PaletteSelector({
         )}
       </div>
 
-      {/* 显示选项 */}
-      <div className="flex gap-2 mb-3">
-        <button
-          onClick={onToggleShowIds}
-          className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg transition-colors ${
-            state.showColorIds 
-              ? 'bg-pink-500 text-white' 
-              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-          }`}
-        >
-          {state.showColorIds ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-          <span className="text-sm">{state.showColorIds ? '隐藏色号' : '显示色号'}</span>
-        </button>
-        
-        <button
-          onClick={() => {
-            if (state.highlightedColorId) {
-              // 取消筛选
-              onHighlightChange(null)
-            }
-            setShowFilter(!showFilter)
-          }}
-          className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg transition-colors ${
-            state.highlightedColorId 
-              ? 'bg-purple-500 text-white' 
-              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-          }`}
-        >
-          <Filter className="w-4 h-4" />
-          <span className="text-sm">{state.highlightedColorId ? '取消筛选' : '颜色筛选'}</span>
-        </button>
-      </div>
+      {/* 杂色删除 - 多选 */}
+      {colorStats.length > 0 && (
+        <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl p-3">
+          <div className="flex justify-between items-center mb-2">
+            <h4 className="text-sm font-medium text-gray-700">杂色删除</h4>
+            <span className="text-xs text-pink-500">{selectedColorIndices.size} 已选</span>
+          </div>
 
-      {/* 颜色筛选面板 */}
-      {showFilter && (
-        <div className="bg-gradient-to-br from-purple-50 to-pink-50 rounded-xl p-4 mb-3">
-          <h4 className="text-sm font-medium text-gray-700 mb-3 flex items-center gap-2">
-            <span>🎯</span> 选择颜色高亮筛选
-          </h4>
-          <p className="text-xs text-gray-500 mb-3">点击颜色块，其他使用该颜色的位置将被置灰</p>
-          
-          <div className="grid grid-cols-6 gap-2 max-h-48 overflow-y-auto">
-            {usedColors.map(color => color && (
+          {/* 快速筛选按钮 */}
+          <div className="flex flex-wrap gap-1 mb-2">
+            <button
+              onClick={() => handleSetThreshold(null)}
+              className={`px-2 py-1 text-xs rounded transition-colors ${
+                threshold === null ? 'bg-pink-500 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'
+              }`}
+            >
+              全部
+            </button>
+            {SCATTER_THRESHOLDS.map(t => (
               <button
-                key={color.id}
-                onClick={() => {
-                  onHighlightChange(state.highlightedColorId === color.id ? null : color.id)
-                }}
-                className={`relative group rounded-lg overflow-hidden transition-transform hover:scale-110 ${
-                  state.highlightedColorId === color.id ? 'ring-2 ring-purple-500 ring-offset-2' : ''
+                key={t}
+                onClick={() => handleSetThreshold(t)}
+                className={`px-2 py-1 text-xs rounded transition-colors ${
+                  threshold === t ? 'bg-pink-500 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'
                 }`}
               >
-                <div 
-                  className="w-full aspect-square"
-                  style={{ backgroundColor: color.hex }}
-                />
-                <div className="absolute bottom-0 left-0 right-0 bg-black/60 text-white text-[8px] text-center py-0.5">
-                  {color.id}
-                </div>
-                <div className="absolute -top-6 left-1/2 -translate-x-1/2 bg-gray-800 text-white text-[10px] px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                  {color.count}个
-                </div>
+                ≤{t}
               </button>
             ))}
           </div>
           
-          {usedColors.length === 0 && (
-            <p className="text-sm text-gray-400 text-center py-4">
-              上传图片后显示使用颜色
-            </p>
+          <div className="max-h-32 overflow-y-auto">
+            <table className="w-full text-xs">
+              <tbody>
+                {/* 全选行 */}
+                <tr 
+                  onClick={handleSelectAll}
+                  className={`cursor-pointer border-b border-gray-200 bg-gray-100 transition-colors`}
+                >
+                  <td className="py-1.5 pl-1">
+                    <div className={`w-4 h-4 rounded border flex items-center justify-center ${
+                      allSelected ? 'bg-pink-500 border-pink-500' : 'border-gray-400'
+                    }`}>
+                      {allSelected && <Check className="w-3 h-3 text-white" />}
+                      {someSelected && !allSelected && <div className="w-2 h-2 bg-white rounded-sm" />}
+                    </div>
+                  </td>
+                  <td className="py-1.5 font-medium text-gray-700">全选</td>
+                  <td className="py-1.5 text-right pr-1 text-gray-500">
+                    {filteredStats.length} / {colorStats.length}
+                  </td>
+                </tr>
+                {filteredStats.map(({ color, count, colorIndex }) => {
+                  const isSelected = selectedColorIndices.has(colorIndex)
+                  return (
+                    <tr 
+                      key={color.id}
+                      onClick={() => handleToggleSelect(colorIndex)}
+                      className={`cursor-pointer border-b border-gray-100 transition-colors ${
+                        isSelected ? 'bg-pink-100' : 'hover:bg-gray-50'
+                      }`}
+                    >
+                      <td className="py-1 pl-1">
+                        <div className={`w-4 h-4 rounded border ${isSelected ? 'ring-2 ring-pink-500' : 'border-gray-200'}`}
+                             style={{ backgroundColor: color.hex }} />
+                      </td>
+                      <td className="py-1">
+                        <span className="text-gray-700">{color.id}</span>
+                      </td>
+                      <td className="py-1 text-right pr-1">
+                        <span className={`font-medium ${isSelected ? 'text-pink-600' : 'text-gray-600'}`}>
+                          {count}
+                        </span>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* 一键去除杂色按钮 */}
+          {selectedColorIndices.size > 0 && (
+            <button
+              onClick={() => {
+                onRemoveScatteredColors(Array.from(selectedColorIndices))
+                setSelectedColorIndices(new Set())
+                setThreshold(null)
+              }}
+              className="w-full mt-2 flex items-center justify-center gap-2 px-3 py-2 bg-gradient-to-r from-pink-500 to-purple-500 text-white rounded-lg hover:from-pink-600 hover:to-purple-600 transition-colors"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span className="text-sm font-medium">一键去除 ({selectedColorIndices.size}色)</span>
+            </button>
           )}
         </div>
       )}
 
-      {/* 颜色统计 */}
-      {usedColors.length > 0 && (
-        <div className="bg-gray-50 rounded-xl p-3">
-          <div className="flex justify-between items-center mb-2">
-            <span className="text-sm text-gray-600">使用颜色</span>
-            <span className="text-sm font-medium text-pink-600">{usedColors.length} 种</span>
-          </div>
-          <div className="flex flex-wrap gap-1">
-            {usedColors.slice(0, 12).map(color => color && (
-              <div 
-                key={color.id}
-                className="w-6 h-6 rounded border border-gray-200"
-                style={{ backgroundColor: color.hex }}
-                title={`${color.id}: ${color.count}个`}
-              />
-            ))}
-            {usedColors.length > 12 && (
-              <div className="w-6 h-6 rounded border border-gray-200 bg-gray-200 flex items-center justify-center text-[10px] text-gray-500">
-                +{usedColors.length - 12}
-              </div>
-            )}
-          </div>
+      {colorStats.length === 0 && (
+        <div className="text-center text-gray-400 py-4 bg-gray-50 rounded-xl">
+          上传图片后显示颜色
         </div>
       )}
     </div>

@@ -15,8 +15,7 @@ interface SidebarProps {
   onBrushSizeChange: (size: number) => void
   onColorSelect: (index: number) => void
   onPaletteChange: (paletteId: string) => void
-  onHighlightChange: (colorId: string | null) => void
-  onToggleShowIds: () => void
+  onRemoveScatteredColors: (colorIndices: number[]) => void
 }
 
 export default function Sidebar({
@@ -28,8 +27,7 @@ export default function Sidebar({
   onBrushSizeChange,
   onColorSelect,
   onPaletteChange,
-  onHighlightChange,
-  onToggleShowIds,
+  onRemoveScatteredColors,
 }: SidebarProps) {
   return (
     <aside className="w-80 bg-white border-l border-gray-200 overflow-y-auto">
@@ -38,8 +36,7 @@ export default function Sidebar({
         <PaletteSelector
           state={state}
           onPaletteChange={onPaletteChange}
-          onHighlightChange={onHighlightChange}
-          onToggleShowIds={onToggleShowIds}
+          onRemoveScatteredColors={onRemoveScatteredColors}
           pixels={state.pixels}
         />
 

@@ -35,7 +35,7 @@ function App() {
   const [qualityIndex, setQualityIndex] = useState(0)
   const [showExportModal, setShowExportModal] = useState(false)
   
-  const { processImage } = useImageProcessor()
+  const { processImage, removeScatteredColors } = useImageProcessor()
   const { exportPDF } = useExport()
 
   const handleImageUpload = useCallback((imageData: ImageData) => {
@@ -93,6 +93,16 @@ function App() {
   const handleToggleShowIds = useCallback(() => {
     setState(prev => ({ ...prev, showColorIds: !prev.showColorIds }))
   }, [])
+
+  const handleRemoveScatteredColors = useCallback((colorIndices: number[]) => {
+    setState(prev => {
+      let newPixels = prev.pixels.map(row => [...row])
+      colorIndices.forEach(colorIndex => {
+        newPixels = removeScatteredColors(newPixels, prev.width, prev.height, colorIndex)
+      })
+      return { ...prev, pixels: newPixels }
+    })
+  }, [removeScatteredColors])
 
   const handleQualityChange = useCallback((index: number) => {
     setQualityIndex(index)
@@ -153,6 +163,7 @@ function App() {
             <Canvas
               state={state}
               onPixelChange={handlePixelChange}
+              onHighlightChange={handleHighlightChange}
             />
             <Sidebar
               qualityLevels={QUALITY_LEVELS}
@@ -163,8 +174,7 @@ function App() {
               onBrushSizeChange={handleBrushSizeChange}
               onColorSelect={handleColorSelect}
               onPaletteChange={handlePaletteChange}
-              onHighlightChange={handleHighlightChange}
-              onToggleShowIds={handleToggleShowIds}
+              onRemoveScatteredColors={handleRemoveScatteredColors}
             />
           </div>
           <StatusBar state={state} />
