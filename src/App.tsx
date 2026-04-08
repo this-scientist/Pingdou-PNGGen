@@ -4,8 +4,9 @@ import Canvas from './components/Canvas'
 import Sidebar from './components/Sidebar'
 import StatusBar from './components/StatusBar'
 import ExportModal from './components/ExportModal'
+import ImageSettings from './components/ImageSettings'
 import AnimeMode from './components/animeMode/AnimeMode'
-import { useImageProcessor } from './hooks/useImageProcessor'
+import { useImageProcessor, DitherMethod, ColorDistanceMethod } from './hooks/useImageProcessor'
 import { useExport } from './hooks/useExport'
 import { Tool, ProjectState, AppMode } from './types'
 import { artkalColors } from './data/artkalColors'
@@ -27,16 +28,17 @@ function App() {
     brushSize: 1,
     selectedColorIndex: null,
     hasImage: false,
-    colorPaletteId: 'artkal-168',  // 默认色卡
-    highlightedColorId: null,       // 默认不筛选
-    showColorIds: false,            // 默认不显示色号
+    colorPaletteId: 'artkal-168',
+    highlightedColorId: null,
+    showColorIds: false,
   })
 
   const [qualityIndex, setQualityIndex] = useState(0)
   const [showExportModal, setShowExportModal] = useState(false)
+  const [showSettings, setShowSettings] = useState(true)
   
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const { processImage } = useImageProcessor()
+  const { processImage, options, updateOptions } = useImageProcessor()
   const { exportPDF } = useExport()
 
   const handleImageUpload = useCallback((imageData: ImageData) => {
@@ -53,12 +55,11 @@ function App() {
   }, [qualityIndex, processImage])
 
   const handlePixelChange = useCallback((x: number, y: number, colorIndex: number | null) => {
-    // 特殊处理：取色器
     if (x === -1 && y === -1 && colorIndex !== null) {
       setState(prev => ({
         ...prev,
         selectedColorIndex: colorIndex,
-        selectedTool: 'pen', // 切换回画笔
+        selectedTool: 'pen',
       }))
       return
     }
@@ -84,17 +85,14 @@ function App() {
     setState(prev => ({ ...prev, selectedColorIndex: colorIndex }))
   }, [])
 
-  // 色卡切换
   const handlePaletteChange = useCallback((paletteId: string) => {
     setState(prev => ({ ...prev, colorPaletteId: paletteId }))
   }, [])
 
-  // 颜色高亮/筛选
   const handleHighlightChange = useCallback((colorId: string | null) => {
     setState(prev => ({ ...prev, highlightedColorId: colorId }))
   }, [])
 
-  // 显示/隐藏色号
   const handleToggleShowIds = useCallback(() => {
     setState(prev => ({ ...prev, showColorIds: !prev.showColorIds }))
   }, [])
@@ -113,14 +111,12 @@ function App() {
   }, [])
 
   const handleExportPNG = useCallback(() => {
-    // 临时绘制到 canvas 然后导出
     const tempCanvas = document.createElement('canvas')
     const cellSize = 12
     tempCanvas.width = state.width * cellSize
     tempCanvas.height = state.height * cellSize
     const ctx = tempCanvas.getContext('2d')!
     
-    // 绘制
     for (let y = 0; y < state.height; y++) {
       for (let x = 0; x < state.width; x++) {
         const colorIndex = state.pixels[y]?.[x]
@@ -172,6 +168,18 @@ function App() {
               onPaletteChange={handlePaletteChange}
               onHighlightChange={handleHighlightChange}
               onToggleShowIds={handleToggleShowIds}
+              onShowSettingsChange={setShowSettings}
+              showSettings={showSettings}
+              imageSettings={
+                <ImageSettings
+                  colorMethod={options.colorMethod}
+                  ditherMethod={options.ditherMethod}
+                  mergeColors={options.mergeColors ?? true}
+                  onColorMethodChange={(method) => updateOptions({ colorMethod: method })}
+                  onDitherMethodChange={(method) => updateOptions({ ditherMethod: method })}
+                  onMergeColorsChange={(enabled) => updateOptions({ mergeColors: enabled })}
+                />
+              }
             />
           </div>
           <StatusBar state={state} />
